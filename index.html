@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>풍선 랭킹 게임</title>
+
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    height: 100%;
+    background: #f0f8ff;
+    user-select: none;
+    touch-action: manipulation;
+  }
+
+  #score, #timer, #highscore {
+    position: fixed;
+    left: 10px;
+    font-weight: bold;
+    z-index: 999;
+  }
+
+  #score { top: 10px; font-size: 22px; }
+  #timer { top: 40px; font-size: 18px; }
+  #highscore { top: 70px; font-size: 18px; color: red; }
+
+  #restartBtn {
+    position: fixed;
+    top: 10px;
+    right: 10px;
+    padding: 10px;
+    font-weight: bold;
+    cursor: pointer;
+    z-index: 999;
+  }
+
+  .balloon {
+    position: absolute;
+    bottom: -100px;
+    border-radius: 50%;
+    animation: floatUp linear forwards;
+  }
+
+  @keyframes floatUp {
+    from { transform: translateY(0); }
+    to { transform: translateY(-120vh); }
+  }
+
+  #gameOver {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    color: white;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    text-align: center;
+  }
+
+  #gameOver input {
+    padding: 10px;
+    font-size: 16px;
+    margin-top: 10px;
+  }
+
+  #gameOver button {
+    margin-top: 10px;
+    padding: 10px 14px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  #rankList {
+    margin-top: 15px;
+    font-size: 16px;
+  }
+</style>
+</head>
+
+<body>
+
+<div id="score">점수: 0</div>
+<div id="timer">시간: 60</div>
+<div id="highscore">최고점수: 0</div>
+<button id="restartBtn">재시작</button>
+
+<div id="gameOver">
+  <h1>게임 종료</h1>
+  <div id="finalScore"></div>
+  <input id="nameInput" placeholder="이름 입력" maxlength="10"/>
+  <button id="saveBtn">랭킹 저장</button>
+  <div id="rankList"></div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+
+  let score = 0;
+  let timeLeft = 60;
+  let gameRunning = true;
+
+  const scoreEl = document.getElementById("score");
+  const timerEl = document.getElementById("timer");
+  const highscoreEl = document.getElementById("highscore");
+  const gameOverEl = document.getElementById("gameOver");
+  const finalScoreEl = document.getElementById("finalScore");
+  const rankListEl = document.getElementById("rankList");
+
+  let highScore = Number(localStorage.getItem("balloonHighScore") || 0);
+  highscoreEl.textContent = "최고점수: " + highScore;
+
+  function updateScore() {
+    scoreEl.textContent = "점수: " + score;
+  }
+
+  function updateTimer() {
+    timerEl.textContent = "시간: " + timeLeft;
+  }
+
+  function randomColor() {
+    const colors = ["red","blue","green","orange","purple","pink"];
+    return colors[Math.floor(Math.random() * colors.length)];
+  }
+
+  function createBalloon() {
+    if (!gameRunning) return;
+
+    const b = document.createElement("div");
+    b.className = "balloon";
+
+    const scale = 1 + Math.random() * 2;
+    b.style.width = 50 * scale + "px";
+    b.style.height = 60 * scale + "px";
+
+    b.style.left = Math.random() * window.innerWidth + "px";
+    b.style.background = randomColor();
+
+    const duration = 1 + Math.random() * 4;
+    b.style.animationDuration = duration + "s";
+
+    document.body.appendChild(b);
+
+    setTimeout(() => b.remove(), duration * 1000);
+  }
+
+  window.addEventListener("pointerdown", (e) => {
+    if (!gameRunning) return;
+
+    const b = e.target.closest(".balloon");
+
+    if (b) {
+      score += 1;
+      b.remove();
+    } else {
+      score -= 5;
+    }
+
+    updateScore();
+  });
+
+  function endGame() {
+    gameRunning = false;
+    finalScoreEl.textContent = "최종 점수: " + score;
+    gameOverEl.style.display = "flex";
+
+    if (score > highScore) {
+      highScore = score;
+      localStorage.setItem("balloonHighScore", highScore);
+    }
+
+    highscoreEl.textContent = "최고점수: " + highScore;
+
+    renderRanks();
+  }
+
+  function saveRank(name) {
+    const ranks = JSON.parse(localStorage.getItem("balloonRanks") || "[]");
+    ranks.push({ name, score });
+    ranks.sort((a,b) => b.score - a.score);
+    ranks.splice(5);
+    localStorage.setItem("balloonRanks", JSON.stringify(ranks));
+    renderRanks();
+  }
+
+  function renderRanks() {
+    const ranks = JSON.parse(localStorage.getItem("balloonRanks") || "[]");
+    rankListEl.innerHTML = "<h3>랭킹 TOP 5</h3>" +
+      ranks.map((r,i) => `${i+1}. ${r.name} - ${r.score}`).join("<br>");
+  }
+
+  document.getElementById("saveBtn").addEventListener("click", () => {
+    const name = document.getElementById("nameInput").value || "익명";
+    saveRank(name);
+  });
+
+  const timer = setInterval(() => {
+    if (!gameRunning) return;
+
+    timeLeft--;
+    updateTimer();
+
+    if (timeLeft <= 0) {
+      clearInterval(timer);
+      endGame();
+    }
+  }, 1000);
+
+  document.getElementById("restartBtn").addEventListener("click", () => {
+    location.reload();
+  });
+
+  setInterval(createBalloon, 120);
+
+});
+</script>
+
+</body>
+</html>
